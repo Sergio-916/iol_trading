@@ -1,0 +1,437 @@
+[
+  {
+    "symbol": "A3",
+    "description": "Matba Rofex S.A.",
+    "titulo_id": "90293"
+  },
+  {
+    "symbol": "AGRO",
+    "description": "Agrometal",
+    "titulo_id": "48"
+  },
+  {
+    "symbol": "ALUA",
+    "description": "Aluar",
+    "titulo_id": "17388"
+  },
+  {
+    "symbol": "ALUAD",
+    "description": "Aluar",
+    "titulo_id": "148377"
+  },
+  {
+    "symbol": "AUSO",
+    "description": "Autopistas del Sol",
+    "titulo_id": "21520"
+  },
+  {
+    "symbol": "BBAR",
+    "description": "Bbva",
+    "titulo_id": "1320"
+  },
+  {
+    "symbol": "BBARD",
+    "description": "Bbva",
+    "titulo_id": "148378"
+  },
+  {
+    "symbol": "BHIP",
+    "description": "Banco Hipotecario",
+    "titulo_id": "302"
+  },
+  {
+    "symbol": "BMA",
+    "description": "Banco Macro",
+    "titulo_id": "444"
+  },
+  {
+    "symbol": "BMA.D",
+    "description": "Banco Macro",
+    "titulo_id": "148380"
+  },
+  {
+    "symbol": "BOLT",
+    "description": "Boldt",
+    "titulo_id": "34089"
+  },
+  {
+    "symbol": "BPAT",
+    "description": "Banco Patagonia",
+    "titulo_id": "34746"
+  },
+  {
+    "symbol": "BYMA",
+    "description": "Bolsas Y Mercad...",
+    "titulo_id": "88356"
+  },
+  {
+    "symbol": "BYMAD",
+    "description": "Bolsas Y Mercad...",
+    "titulo_id": "148382"
+  },
+  {
+    "symbol": "CADO",
+    "description": "Carlos Casado",
+    "titulo_id": "535"
+  },
+  {
+    "symbol": "CAPX",
+    "description": "Capex",
+    "titulo_id": "553"
+  },
+  {
+    "symbol": "CARC",
+    "description": "Carboclor S.A.",
+    "titulo_id": "20832"
+  },
+  {
+    "symbol": "CECO2",
+    "description": "Endesa Costanera",
+    "titulo_id": "745"
+  },
+  {
+    "symbol": "CELU",
+    "description": "Celulosa",
+    "titulo_id": "758"
+  },
+  {
+    "symbol": "CEPU",
+    "description": "Central Puerto Sa",
+    "titulo_id": "773"
+  },
+  {
+    "symbol": "CEPUD",
+    "description": "Central Puerto Sa",
+    "titulo_id": "148384"
+  },
+  {
+    "symbol": "CGPA2",
+    "description": "Camuzzi Gas Pam...",
+    "titulo_id": "28443"
+  },
+  {
+    "symbol": "COME",
+    "description": "Sociedad Comerc...",
+    "titulo_id": "1016"
+  },
+  {
+    "symbol": "COMED",
+    "description": "Sociedad Comerc...",
+    "titulo_id": "148389"
+  },
+  {
+    "symbol": "CRES",
+    "description": "Cresud",
+    "titulo_id": "1087"
+  },
+  {
+    "symbol": "CRESD",
+    "description": "Cresud",
+    "titulo_id": "148391"
+  },
+  {
+    "symbol": "CTIO",
+    "description": "Consultatio",
+    "titulo_id": "37158"
+  },
+  {
+    "symbol": "CVH",
+    "description": "Cablevisión Hol...",
+    "titulo_id": "89062"
+  },
+  {
+    "symbol": "DGCU2",
+    "description": "Distribuidora d...",
+    "titulo_id": "1190"
+  },
+  {
+    "symbol": "DOME",
+    "description": "Suscripción Pre...",
+    "titulo_id": "1212"
+  },
+  {
+    "symbol": "ECOGD",
+    "description": "Ecogas Inversio...",
+    "titulo_id": "148392"
+  },
+  {
+    "symbol": "EDN",
+    "description": "Edenor",
+    "titulo_id": "34271"
+  },
+  {
+    "symbol": "EDND",
+    "description": "Edenor",
+    "titulo_id": "148393"
+  },
+  {
+    "symbol": "FERR",
+    "description": "Ferrum",
+    "titulo_id": "1301"
+  },
+  {
+    "symbol": "FIPL",
+    "description": "Fiplasto",
+    "titulo_id": "1305"
+  },
+  {
+    "symbol": "GAMI",
+    "description": "B-Gaming S.A.",
+    "titulo_id": "95368"
+  },
+  {
+    "symbol": "GARO",
+    "description": "Garovaglio y Zo...",
+    "titulo_id": "1354"
+  },
+  {
+    "symbol": "GBAN",
+    "description": "Gas Natural BAN",
+    "titulo_id": "1360"
+  },
+  {
+    "symbol": "GCDI",
+    "description": "Gcdi S.A. Accio...",
+    "titulo_id": "69332"
+  },
+  {
+    "symbol": "GCLA",
+    "description": "Grupo Clarín",
+    "titulo_id": "35529"
+  },
+  {
+    "symbol": "GGAL",
+    "description": "Grupo Financier...",
+    "titulo_id": "3445"
+  },
+  {
+    "symbol": "GGALD",
+    "description": "Grupo Financier...",
+    "titulo_id": "148394"
+  },
+  {
+    "symbol": "GRIM",
+    "description": "Grimoldi",
+    "titulo_id": "1411"
+  },
+  {
+    "symbol": "HARG",
+    "description": "Holcim (Argenti...",
+    "titulo_id": "1515"
+  },
+  {
+    "symbol": "HAVA",
+    "description": "Havanna Holding...",
+    "titulo_id": "83874"
+  },
+  {
+    "symbol": "IEB",
+    "description": "Dycasa",
+    "titulo_id": "1216"
+  },
+  {
+    "symbol": "INTR",
+    "description": "Compania Introd...",
+    "titulo_id": "1492"
+  },
+  {
+    "symbol": "INVJ",
+    "description": "Inversora Juram...",
+    "titulo_id": "70274"
+  },
+  {
+    "symbol": "IRSA",
+    "description": "Irsa",
+    "titulo_id": "1499"
+  },
+  {
+    "symbol": "IRSAD",
+    "description": "Irsa",
+    "titulo_id": "148395"
+  },
+  {
+    "symbol": "LEDE",
+    "description": "Ledesma",
+    "titulo_id": "1583"
+  },
+  {
+    "symbol": "LOMA",
+    "description": "Loma Negra Comp...",
+    "titulo_id": "89736"
+  },
+  {
+    "symbol": "LOMAD",
+    "description": "Loma Negra Comp...",
+    "titulo_id": "148390"
+  },
+  {
+    "symbol": "LONG",
+    "description": "Longvie",
+    "titulo_id": "1600"
+  },
+  {
+    "symbol": "MERA",
+    "description": "MERANOL S.A.C.I.",
+    "titulo_id": "84238"
+  },
+  {
+    "symbol": "METR",
+    "description": "Metrogas",
+    "titulo_id": "1656"
+  },
+  {
+    "symbol": "METRD",
+    "description": "Metrogas",
+    "titulo_id": "148399"
+  },
+  {
+    "symbol": "MIRG",
+    "description": "Mirgor",
+    "titulo_id": "1665"
+  },
+  {
+    "symbol": "MOLA",
+    "description": "Molinos Agro S.A.",
+    "titulo_id": "88594"
+  },
+  {
+    "symbol": "MOLI",
+    "description": "Molinos Río De ...",
+    "titulo_id": "1679"
+  },
+  {
+    "symbol": "MORI",
+    "description": "Morixe Hermanos",
+    "titulo_id": "1687"
+  },
+  {
+    "symbol": "OEST",
+    "description": "Grupo Concesion...",
+    "titulo_id": "1850"
+  },
+  {
+    "symbol": "PAMP",
+    "description": "Pampa Energía",
+    "titulo_id": "1978"
+  },
+  {
+    "symbol": "PAMPD",
+    "description": "Pampa Energía",
+    "titulo_id": "148388"
+  },
+  {
+    "symbol": "PATA",
+    "description": "Imp. y Exportad...",
+    "titulo_id": "1995"
+  },
+  {
+    "symbol": "POLL",
+    "description": "Polledo",
+    "titulo_id": "2226"
+  },
+  {
+    "symbol": "RICH",
+    "description": "Laboratorios Ri...",
+    "titulo_id": "90109"
+  },
+  {
+    "symbol": "RIGO",
+    "description": "Rigolleau",
+    "titulo_id": "2416"
+  },
+  {
+    "symbol": "ROSE",
+    "description": "Instituto Rosen...",
+    "titulo_id": "2421"
+  },
+  {
+    "symbol": "SAMI",
+    "description": "San Miguel",
+    "titulo_id": "2437"
+  },
+  {
+    "symbol": "SEMI",
+    "description": "Molinos Juan Se...",
+    "titulo_id": "2467"
+  },
+  {
+    "symbol": "SUPV",
+    "description": "Grupo Superviel...",
+    "titulo_id": "83755"
+  },
+  {
+    "symbol": "SUPVD",
+    "description": "Grupo Superviel...",
+    "titulo_id": "148387"
+  },
+  {
+    "symbol": "TECO2",
+    "description": "Telecom Argentina",
+    "titulo_id": "2621"
+  },
+  {
+    "symbol": "TECOD",
+    "description": "Telecom Argentina",
+    "titulo_id": "148396"
+  },
+  {
+    "symbol": "TGN4D",
+    "description": "Transportadora ...",
+    "titulo_id": "148386"
+  },
+  {
+    "symbol": "TGNO4",
+    "description": "Transportadora ...",
+    "titulo_id": "33643"
+  },
+  {
+    "symbol": "TGSU2",
+    "description": "Transportadora ...",
+    "titulo_id": "2681"
+  },
+  {
+    "symbol": "TGSUD",
+    "description": "Transportadora ...",
+    "titulo_id": "148397"
+  },
+  {
+    "symbol": "TRAN",
+    "description": "Transener",
+    "titulo_id": "2747"
+  },
+  {
+    "symbol": "TRAND",
+    "description": "Transener",
+    "titulo_id": "148398"
+  },
+  {
+    "symbol": "TXAR",
+    "description": "Ternium Argenti...",
+    "titulo_id": "1258"
+  },
+  {
+    "symbol": "TXARD",
+    "description": "Ternium Argenti...",
+    "titulo_id": "148381"
+  },
+  {
+    "symbol": "VALO",
+    "description": "Banco de Valore...",
+    "titulo_id": "108730"
+  },
+  {
+    "symbol": "VALOD",
+    "description": "Banco de Valore...",
+    "titulo_id": "2804"
+  },
+  {
+    "symbol": "YPFD",
+    "description": "YPF",
+    "titulo_id": "2846"
+  },
+  {
+    "symbol": "YPFDD",
+    "description": "Ypf",
+    "titulo_id": "138140"
+  }
+]

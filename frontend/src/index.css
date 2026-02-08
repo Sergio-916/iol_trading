@@ -1,0 +1,31 @@
+:root {
+  font-family: 'IBM Plex Sans', 'Segoe UI Variable', 'Trebuchet MS', sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(102, 164, 199, 0.26), transparent 45%),
+    radial-gradient(circle at 80% 5%, rgba(35, 181, 129, 0.17), transparent 35%),
+    linear-gradient(180deg, #d5e3ea, #eaf1f4);
+  color: #12232f;
+}
+
+#root {
+  min-height: 100vh;
+  padding: 1.25rem;
+}

@@ -1,0 +1,38 @@
+# Global ignores
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets and local env files
+.env
+.env.*
+!.env.example
+
+# Python (backend)
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+wheels/
+.venv/
+backend/.venv/
+
+# Node/JS (future frontend)
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/.nuxt/
+frontend/.svelte-kit/
+frontend/dist/
+frontend/build/
+frontend/coverage/
+*.tsbuildinfo
