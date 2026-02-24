@@ -30,6 +30,8 @@ from app.trade_journal.linked_order_monitors import (
     claim_due_linked_order_monitors,
     update_linked_order_monitor,
     load_active_linked_order_monitors,
+    update_active_linked_order_monitor_limits,
+    reactivate_timed_out_linked_order_monitors_for_open_positions,
 )
 
 __all__ = [
@@ -56,4 +58,6 @@ __all__ = [
     "claim_due_linked_order_monitors",
     "update_linked_order_monitor",
     "load_active_linked_order_monitors",
+    "update_active_linked_order_monitor_limits",
+    "reactivate_timed_out_linked_order_monitors_for_open_positions",
 ]

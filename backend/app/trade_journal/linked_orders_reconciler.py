@@ -1,4 +1,4 @@
-"""DB-backed reconciler for linked SL/TP orders (restart-safe)."""
+"""DB-backed reconciler for linked SL/TP logic (restart-safe)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import httpx
 
 from app.db import get_pool
 from app.iol_client import IOLClient
+from app.services.trading_schedule import argentina_now, is_trading_session_open, next_trading_open_utc
 from app.trade_journal.available_funds import refresh_available_funds_snapshot
 from app.trade_journal.linked_order_monitors import (
     LinkedOrderMonitor,
@@ -24,6 +25,8 @@ from app.trade_journal.repository import append_trade_event
 logger = logging.getLogger(__name__)
 
 OrderSide = Literal["buy", "sell"]
+TriggerKind = Literal["stop_loss", "take_profit"]
+
 DEFAULT_RECONCILER_IDLE_SLEEP_SECONDS = 2.0
 DEFAULT_RECONCILER_CLAIM_LIMIT = 20
 
@@ -54,16 +57,31 @@ def _error_message(exc: Exception) -> str:
 
 
 def _extract_operation_id(result: dict[str, Any] | None) -> int | None:
+    """Extract operation id from variable broker payload shapes."""
     if not isinstance(result, dict):
         return None
-    for key in ("numeroOperacion", "idOperacion", "operationId", "id"):
+
+    direct_keys = (
+        "numeroOperacion",
+        "idOperacion",
+        "operationId",
+        "id",
+        "numero",
+        "nroOperacion",
+    )
+    for key in direct_keys:
         operation_id = _to_int(result.get(key))
         if operation_id is not None:
             return operation_id
-    nested = result.get("orden")
-    if isinstance(nested, dict):
-        for key in ("numeroOperacion", "idOperacion", "operationId", "id"):
-            operation_id = _to_int(nested.get(key))
+
+    nested_candidates = (
+        result.get("orden"),
+        result.get("operacion"),
+        result.get("data"),
+    )
+    for nested in nested_candidates:
+        if isinstance(nested, dict):
+            operation_id = _extract_operation_id(nested)
             if operation_id is not None:
                 return operation_id
     return None
@@ -100,6 +118,28 @@ def _is_operation_filled(detail: dict[str, Any], status_text: str) -> bool:
 
 def _opposite_order_side(side: str) -> OrderSide:
     return "sell" if side == "buy" else "buy"
+
+
+def _trigger_for_price(monitor: LinkedOrderMonitor, last_price: float) -> tuple[TriggerKind, float] | None:
+    """Return triggered kind and threshold price (if any). Stop-loss has priority."""
+    if last_price <= 0:
+        return None
+
+    sl = monitor.stop_loss_price
+    tp = monitor.take_profit_price
+
+    if monitor.primary_side == "buy":
+        sl_hit = bool(monitor.stop_loss_enabled and sl is not None and last_price <= sl)
+        tp_hit = bool(monitor.take_profit_enabled and tp is not None and last_price >= tp)
+    else:
+        sl_hit = bool(monitor.stop_loss_enabled and sl is not None and last_price >= sl)
+        tp_hit = bool(monitor.take_profit_enabled and tp is not None and last_price <= tp)
+
+    if sl_hit and sl is not None:
+        return "stop_loss", float(sl)
+    if tp_hit and tp is not None:
+        return "take_profit", float(tp)
+    return None
 
 
 async def _submit_order_by_side(
@@ -244,184 +284,10 @@ async def _mark_timeout(monitor: LinkedOrderMonitor, *, reason: str) -> None:
     )
 
 
-async def _process_scheduled_monitor(monitor: LinkedOrderMonitor, *, iol_client: IOLClient, owner: str) -> None:
-    if _is_timeout(monitor):
-        await _mark_timeout(monitor, reason="timeout_before_submission")
-        return
-
-    linked_side = _opposite_order_side(monitor.primary_side)
-    sl_op_id = monitor.stop_loss_operation_id
-    tp_op_id = monitor.take_profit_operation_id
-    had_success = False
-    last_error: str | None = None
-
-    if monitor.stop_loss_enabled and sl_op_id is None and monitor.stop_loss_price is not None:
-        try:
-            result = await _submit_order_by_side(
-                iol_client,
-                side=linked_side,
-                market=monitor.market,
-                symbol=monitor.symbol,
-                quantity=monitor.quantity,
-                price=monitor.stop_loss_price,
-                plazo=monitor.plazo,
-                id_fuente=monitor.id_fuente,
-            )
-            operation_id = _extract_operation_id(result)
-            if operation_id is None:
-                raise RuntimeError("Broker response has no operation id for stop_loss order")
-            sl_op_id = operation_id
-            had_success = True
-            await _append_event(
-                stream_id=monitor.stream_id,
-                source=monitor.source,
-                event_type="LinkedOrderSubmitted",
-                payload={
-                    "monitor_id": monitor.id,
-                    "symbol": monitor.symbol,
-                    "market": monitor.market,
-                    "plazo": monitor.plazo,
-                    "currency": monitor.currency,
-                    "kind": "stop_loss",
-                    "side": linked_side,
-                    "quantity": monitor.quantity,
-                    "price": monitor.stop_loss_price,
-                    "operation_id": operation_id,
-                    "result": result,
-                },
-            )
-        except Exception as exc:
-            last_error = _error_message(exc)
-            await _append_event(
-                stream_id=monitor.stream_id,
-                source=monitor.source,
-                event_type="LinkedOrderFailed",
-                payload={
-                    "monitor_id": monitor.id,
-                    "symbol": monitor.symbol,
-                    "market": monitor.market,
-                    "plazo": monitor.plazo,
-                    "currency": monitor.currency,
-                    "kind": "stop_loss",
-                    "side": linked_side,
-                    "quantity": monitor.quantity,
-                    "price": monitor.stop_loss_price,
-                    "error": last_error,
-                },
-            )
-
-    if monitor.take_profit_enabled and tp_op_id is None and monitor.take_profit_price is not None:
-        try:
-            result = await _submit_order_by_side(
-                iol_client,
-                side=linked_side,
-                market=monitor.market,
-                symbol=monitor.symbol,
-                quantity=monitor.quantity,
-                price=monitor.take_profit_price,
-                plazo=monitor.plazo,
-                id_fuente=monitor.id_fuente,
-            )
-            operation_id = _extract_operation_id(result)
-            if operation_id is None:
-                raise RuntimeError("Broker response has no operation id for take_profit order")
-            tp_op_id = operation_id
-            had_success = True
-            await _append_event(
-                stream_id=monitor.stream_id,
-                source=monitor.source,
-                event_type="LinkedOrderSubmitted",
-                payload={
-                    "monitor_id": monitor.id,
-                    "symbol": monitor.symbol,
-                    "market": monitor.market,
-                    "plazo": monitor.plazo,
-                    "currency": monitor.currency,
-                    "kind": "take_profit",
-                    "side": linked_side,
-                    "quantity": monitor.quantity,
-                    "price": monitor.take_profit_price,
-                    "operation_id": operation_id,
-                    "result": result,
-                },
-            )
-        except Exception as exc:
-            last_error = _error_message(exc)
-            await _append_event(
-                stream_id=monitor.stream_id,
-                source=monitor.source,
-                event_type="LinkedOrderFailed",
-                payload={
-                    "monitor_id": monitor.id,
-                    "symbol": monitor.symbol,
-                    "market": monitor.market,
-                    "plazo": monitor.plazo,
-                    "currency": monitor.currency,
-                    "kind": "take_profit",
-                    "side": linked_side,
-                    "quantity": monitor.quantity,
-                    "price": monitor.take_profit_price,
-                    "error": last_error,
-                },
-            )
-
-    sl_ready = (not monitor.stop_loss_enabled) or (sl_op_id is not None)
-    tp_ready = (not monitor.take_profit_enabled) or (tp_op_id is not None)
-    now = datetime.now(timezone.utc)
-
-    pool = get_pool()
-    if pool is None:
-        return
-    async with pool.acquire() as conn:
-        if sl_ready and tp_ready:
-            await update_linked_order_monitor(
-                conn,
-                monitor.id,
-                status="monitoring",
-                stop_loss_operation_id=sl_op_id,
-                take_profit_operation_id=tp_op_id,
-                next_check_at=now + timedelta(seconds=monitor.poll_seconds),
-                attempts=monitor.attempts + 1,
-                last_error=None,
-                lock_owner=None,
-                lock_until=None,
-            )
-            await append_trade_event(
-                conn=conn,
-                stream_id=monitor.stream_id,
-                event_type="LinkedOrdersMonitorStarted",
-                payload={
-                    "monitor_id": monitor.id,
-                    "symbol": monitor.symbol,
-                    "market": monitor.market,
-                    "plazo": monitor.plazo,
-                    "currency": monitor.currency,
-                    "poll_seconds": monitor.poll_seconds,
-                    "stop_loss_operation_id": sl_op_id,
-                    "take_profit_operation_id": tp_op_id,
-                },
-                metadata={"source": f"{monitor.source}/linked/monitor"},
-                expected_version=None,
-            )
-        else:
-            await update_linked_order_monitor(
-                conn,
-                monitor.id,
-                status="scheduled",
-                stop_loss_operation_id=sl_op_id,
-                take_profit_operation_id=tp_op_id,
-                next_check_at=now + timedelta(seconds=monitor.poll_seconds),
-                attempts=monitor.attempts + 1,
-                last_error=last_error,
-                lock_owner=None,
-                lock_until=None,
-            )
-
-    if had_success:
-        await _sync_post_linked_orders(monitor=monitor, iol_client=iol_client)
-
-
-async def _process_monitoring_monitor(monitor: LinkedOrderMonitor, *, iol_client: IOLClient) -> None:
+async def _process_existing_operations_monitor(monitor: LinkedOrderMonitor, *, iol_client: IOLClient) -> None:
+    """
+    Backward-compatible flow for old monitors where both orders were pre-submitted.
+    """
     if _is_timeout(monitor):
         await _mark_timeout(monitor, reason="monitor_timeout")
         return
@@ -591,17 +457,36 @@ async def _process_monitoring_monitor(monitor: LinkedOrderMonitor, *, iol_client
         )
 
 
-async def _process_monitor(
-    monitor: LinkedOrderMonitor,
-    *,
-    iol_client: IOLClient,
-    owner: str,
-) -> None:
-    if monitor.status == "scheduled":
-        await _process_scheduled_monitor(monitor, iol_client=iol_client, owner=owner)
-    elif monitor.status == "monitoring":
-        await _process_monitoring_monitor(monitor, iol_client=iol_client)
-    else:
+async def _process_price_trigger_monitor(monitor: LinkedOrderMonitor, *, iol_client: IOLClient) -> None:
+    """
+    New flow:
+    - do not pre-submit SL/TP;
+    - poll live price;
+    - when threshold is reached, submit exactly one linked order.
+    """
+    if _is_timeout(monitor):
+        await _mark_timeout(monitor, reason="timeout_waiting_price_trigger")
+        return
+
+    now = datetime.now(timezone.utc)
+    if not is_trading_session_open(now):
+        next_open = next_trading_open_utc(now)
+        local_now = argentina_now(now)
+        local_next_open = argentina_now(next_open)
+        await _append_event(
+            stream_id=monitor.stream_id,
+            source=f"{monitor.source}/linked/monitor",
+            event_type="LinkedOrderDeferredMarketClosed",
+            payload={
+                "monitor_id": monitor.id,
+                "symbol": monitor.symbol,
+                "market": monitor.market,
+                "plazo": monitor.plazo,
+                "currency": monitor.currency,
+                "now_argentina": local_now.isoformat(),
+                "next_open_argentina": local_next_open.isoformat(),
+            },
+        )
         pool = get_pool()
         if pool is None:
             return
@@ -609,9 +494,227 @@ async def _process_monitor(
             await update_linked_order_monitor(
                 conn,
                 monitor.id,
+                status="monitoring" if monitor.status == "monitoring" else "scheduled",
+                next_check_at=next_open,
+                attempts=monitor.attempts + 1,
+                last_error="market_closed",
                 lock_owner=None,
                 lock_until=None,
             )
+        return
+
+    try:
+        live_price = await iol_client.get_ticker_last_price(
+            market=monitor.market,
+            symbol=monitor.symbol,
+        )
+    except Exception as exc:
+        live_price = None
+        last_error = f"live_price_error: {_error_message(exc)}"
+    else:
+        last_error = None
+
+    if live_price is None or live_price <= 0:
+        pool = get_pool()
+        if pool is None:
+            return
+        async with pool.acquire() as conn:
+            await update_linked_order_monitor(
+                conn,
+                monitor.id,
+                status="monitoring" if monitor.status == "monitoring" else "scheduled",
+                next_check_at=now + timedelta(seconds=monitor.poll_seconds),
+                attempts=monitor.attempts + 1,
+                last_error=last_error or "Live price unavailable",
+                lock_owner=None,
+                lock_until=None,
+            )
+        return
+
+    if monitor.status == "scheduled":
+        await _append_event(
+            stream_id=monitor.stream_id,
+            source=f"{monitor.source}/linked/monitor",
+            event_type="LinkedOrdersMonitorStarted",
+            payload={
+                "monitor_id": monitor.id,
+                "symbol": monitor.symbol,
+                "market": monitor.market,
+                "plazo": monitor.plazo,
+                "currency": monitor.currency,
+                "mode": "price_trigger",
+                "poll_seconds": monitor.poll_seconds,
+                "stop_loss_price": monitor.stop_loss_price,
+                "take_profit_price": monitor.take_profit_price,
+                "initial_price": live_price,
+            },
+        )
+
+    trigger = _trigger_for_price(monitor, live_price)
+    if trigger is None:
+        pool = get_pool()
+        if pool is None:
+            return
+        async with pool.acquire() as conn:
+            await update_linked_order_monitor(
+                conn,
+                monitor.id,
+                status="monitoring",
+                next_check_at=now + timedelta(seconds=monitor.poll_seconds),
+                attempts=monitor.attempts + 1,
+                last_error=None,
+                lock_owner=None,
+                lock_until=None,
+            )
+        return
+
+    triggered_kind, threshold_price = trigger
+    linked_side = _opposite_order_side(monitor.primary_side)
+    submit_price = float(live_price)
+
+    await _append_event(
+        stream_id=monitor.stream_id,
+        source=f"{monitor.source}/linked/monitor",
+        event_type="LinkedOrderTriggered",
+        payload={
+            "monitor_id": monitor.id,
+            "symbol": monitor.symbol,
+            "market": monitor.market,
+            "plazo": monitor.plazo,
+            "currency": monitor.currency,
+            "triggered_kind": triggered_kind,
+            "trigger_price": live_price,
+            "threshold_price": threshold_price,
+            "side": linked_side,
+            "quantity": monitor.quantity,
+        },
+    )
+
+    try:
+        result = await _submit_order_by_side(
+            iol_client,
+            side=linked_side,
+            market=monitor.market,
+            symbol=monitor.symbol,
+            quantity=monitor.quantity,
+            price=submit_price,
+            plazo=monitor.plazo,
+            id_fuente=monitor.id_fuente,
+        )
+        operation_id = _extract_operation_id(result)
+        if operation_id is None:
+            raise RuntimeError(
+                "Broker response has no operation id for "
+                f"{triggered_kind} trigger order (result={result})"
+            )
+    except Exception as exc:
+        error_text = _error_message(exc)
+        await _append_event(
+            stream_id=monitor.stream_id,
+            source=monitor.source,
+            event_type="LinkedOrderFailed",
+            payload={
+                "monitor_id": monitor.id,
+                "symbol": monitor.symbol,
+                "market": monitor.market,
+                "plazo": monitor.plazo,
+                "currency": monitor.currency,
+                "kind": triggered_kind,
+                "side": linked_side,
+                "quantity": monitor.quantity,
+                "price": submit_price,
+                "threshold_price": threshold_price,
+                "trigger_price": live_price,
+                "error": error_text,
+            },
+        )
+        pool = get_pool()
+        if pool is None:
+            return
+        async with pool.acquire() as conn:
+            await update_linked_order_monitor(
+                conn,
+                monitor.id,
+                status="monitoring",
+                next_check_at=now + timedelta(seconds=monitor.poll_seconds),
+                attempts=monitor.attempts + 1,
+                last_error=error_text,
+                lock_owner=None,
+                lock_until=None,
+            )
+        return
+
+    await _append_event(
+        stream_id=monitor.stream_id,
+        source=monitor.source,
+        event_type="LinkedOrderSubmitted",
+        payload={
+            "monitor_id": monitor.id,
+            "symbol": monitor.symbol,
+            "market": monitor.market,
+            "plazo": monitor.plazo,
+            "currency": monitor.currency,
+            "kind": triggered_kind,
+            "side": linked_side,
+            "quantity": monitor.quantity,
+            "price": submit_price,
+            "threshold_price": threshold_price,
+            "trigger_price": live_price,
+            "operation_id": operation_id,
+            "result": result,
+        },
+    )
+
+    pool = get_pool()
+    if pool is None:
+        return
+    async with pool.acquire() as conn:
+        update_kwargs: dict[str, Any] = {
+            "status": "completed",
+            "triggered_operation_id": operation_id,
+            "next_check_at": now,
+            "attempts": monitor.attempts + 1,
+            "last_error": None,
+            "lock_owner": None,
+            "lock_until": None,
+        }
+        if triggered_kind == "stop_loss":
+            update_kwargs["stop_loss_operation_id"] = operation_id
+        else:
+            update_kwargs["take_profit_operation_id"] = operation_id
+        await update_linked_order_monitor(
+            conn,
+            monitor.id,
+            **update_kwargs,
+        )
+
+    await _sync_post_linked_orders(monitor=monitor, iol_client=iol_client)
+
+
+async def _process_monitor(
+    monitor: LinkedOrderMonitor,
+    *,
+    iol_client: IOLClient,
+) -> None:
+    has_pre_submitted_orders = bool(monitor.stop_loss_operation_id or monitor.take_profit_operation_id)
+    if has_pre_submitted_orders:
+        await _process_existing_operations_monitor(monitor, iol_client=iol_client)
+        return
+
+    if monitor.status in ("scheduled", "monitoring"):
+        await _process_price_trigger_monitor(monitor, iol_client=iol_client)
+        return
+
+    pool = get_pool()
+    if pool is None:
+        return
+    async with pool.acquire() as conn:
+        await update_linked_order_monitor(
+            conn,
+            monitor.id,
+            lock_owner=None,
+            lock_until=None,
+        )
 
 
 async def _sleep_or_stop(stop_event: asyncio.Event, timeout_seconds: float) -> None:
@@ -663,7 +766,6 @@ async def run_linked_orders_reconciler(
                 await _process_monitor(
                     monitor,
                     iol_client=iol_client,
-                    owner=owner,
                 )
             except Exception as exc:
                 logger.exception("Linked monitor processing failed: monitor_id=%s", monitor.id)

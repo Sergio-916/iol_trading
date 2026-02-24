@@ -1,8 +1,12 @@
 """Trade journal endpoints (event sourcing)."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.db import get_connection
+from app.schemas import TradeJournalOperationsResponse
+from app.trade_journal.operations import load_trade_journal_operations
 from app.trade_journal.repository import (
     ConcurrencyError,
     append_trade_event,
@@ -69,3 +73,25 @@ async def list_events(
         events=[TradeEventResponse.from_event(event) for event in events],
         count=len(events),
     )
+
+
+@router.get(
+    "/stocks/trade-journal/operations",
+    response_model=TradeJournalOperationsResponse,
+)
+async def list_trade_operations(
+    market_scope: Literal["argentina", "eeuu"] | None = Query(default=None),
+    limit: int = Query(default=300, ge=1, le=2000),
+    lookback_days: int = Query(default=365, ge=1, le=3650),
+    commission_rate: float = Query(default=0.006, ge=0, le=0.05),
+    conn=Depends(get_connection),
+) -> TradeJournalOperationsResponse:
+    """List buy/sell operations with estimated commission and realized PnL."""
+    data = await load_trade_journal_operations(
+        conn,
+        market_scope=market_scope,
+        limit=limit,
+        lookback_days=lookback_days,
+        commission_rate=commission_rate,
+    )
+    return TradeJournalOperationsResponse(**data)

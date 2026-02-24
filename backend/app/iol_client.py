@@ -1,6 +1,6 @@
 """InvertirOnline API client: authenticated requests and HealthCheck."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -18,6 +18,14 @@ IOL_ESTADO_CUENTA_PATH = "/api/estadocuenta"
 IOL_OPERACIONES_PATHS = ("/api/operaciones", "/api/v2/operaciones")
 IOL_BUY_PATHS = ("/api/operar/Comprar", "/api/v2/operar/Comprar")
 IOL_SELL_PATHS = ("/api/operar/Vender", "/api/v2/operar/Vender")
+IOL_COTIZACION_PATHS = (
+    "/api/{mercado}/Titulos/{simbolo}/Cotizacion",
+    "/api/v2/{mercado}/Titulos/{simbolo}/Cotizacion",
+)
+IOL_SERIE_AJUSTADA_PATHS = ("ajustada", "sinAjustar")
+IOL_COTIZACION_INSTRUMENTOS_PATH = "/api/v2/{pais}/Titulos/Cotizacion/Instrumentos"
+IOL_COTIZACIONES_TODOS_PATH = "/api/v2/Cotizaciones/{instrumento}/{pais}/Todos"
+IOL_COTIZACIONES_PANEL_PATH = "/api/v2/Cotizaciones/{instrumento}/{panel}/{pais}"
 
 
 class IOLClientError(Exception):
@@ -32,7 +40,10 @@ class IOLClient:
         self._token_service = token_service
 
     async def _headers(self) -> dict[str, str]:
-        token_state = await self._token_service.get_token()
+        try:
+            token_state = await self._token_service.get_token()
+        except ValueError as exc:
+            raise IOLClientError(f"IOL auth unavailable: {exc}") from exc
         return {
             "Authorization": f"Bearer {token_state.access_token}",
             "Content-Type": "application/json",
@@ -52,7 +63,10 @@ class IOLClient:
         async with httpx.AsyncClient() as client:
             resp = await client.request(method, url, timeout=30.0, **kwargs)
         if resp.status_code == 401 and retry_on_401:
-            await self._token_service.get_token(force_refresh=True)
+            try:
+                await self._token_service.get_token(force_refresh=True)
+            except ValueError as exc:
+                raise IOLClientError(f"IOL auth refresh failed: {exc}") from exc
             headers = await self._headers()
             kwargs["headers"].update(headers)
             async with httpx.AsyncClient() as client:
@@ -184,6 +198,206 @@ class IOLClient:
             return []
         return [SerieHistoricaItem.model_validate(item) for item in data]
 
+    async def get_cotizacion_instrumentos(self, *, pais: str) -> list[str]:
+        """
+        GET /api/v2/{pais}/Titulos/Cotizacion/Instrumentos
+        Return unique list of instrumentos for the country.
+        """
+        country = (pais or "").strip()
+        if not country:
+            return []
+
+        path = IOL_COTIZACION_INSTRUMENTOS_PATH.format(pais=country)
+        resp = await self._request("GET", path)
+        resp.raise_for_status()
+        payload = resp.json()
+        if not isinstance(payload, list):
+            return []
+
+        items: list[str] = []
+        for row in payload:
+            if not isinstance(row, dict):
+                continue
+            value = row.get("instrumento")
+            if isinstance(value, str):
+                item = value.strip()
+                if item and item not in items:
+                    items.append(item)
+        return items
+
+    async def get_cotizaciones_todos(self, *, instrumento: str, pais: str) -> list[dict[str, Any]]:
+        """
+        GET /api/v2/Cotizaciones/{Instrumento}/{Pais}/Todos
+        Return normalized list of titulo rows.
+        """
+        instrument = (instrumento or "").strip()
+        country = (pais or "").strip()
+        if not instrument or not country:
+            return []
+
+        path = IOL_COTIZACIONES_TODOS_PATH.format(instrumento=instrument, pais=country)
+        resp = await self._request("GET", path)
+        resp.raise_for_status()
+        payload = resp.json()
+
+        if isinstance(payload, dict):
+            items = payload.get("titulos")
+            if not isinstance(items, list):
+                return []
+            return [item for item in items if isinstance(item, dict)]
+
+        if isinstance(payload, list):
+            return [item for item in payload if isinstance(item, dict)]
+        return []
+
+    async def get_cotizaciones_panel(
+        self,
+        *,
+        instrumento: str,
+        panel: str,
+        pais: str,
+    ) -> list[dict[str, Any]]:
+        """
+        GET /api/v2/Cotizaciones/{Instrumento}/{Panel}/{Pais}
+        Return normalized list of titulo rows for one panel.
+        """
+        instrument = (instrumento or "").strip()
+        panel_name = (panel or "").strip()
+        country = (pais or "").strip()
+        if not instrument or not panel_name or not country:
+            return []
+
+        path = IOL_COTIZACIONES_PANEL_PATH.format(
+            instrumento=instrument,
+            panel=panel_name,
+            pais=country,
+        )
+        resp = await self._request("GET", path)
+        resp.raise_for_status()
+        payload = resp.json()
+
+        if isinstance(payload, dict):
+            items = payload.get("titulos")
+            if not isinstance(items, list):
+                return []
+            return [item for item in items if isinstance(item, dict)]
+
+        if isinstance(payload, list):
+            return [item for item in payload if isinstance(item, dict)]
+        return []
+
+    async def get_ticker_description(
+        self,
+        *,
+        market: str,
+        symbol: str,
+        lookback_days: int = 45,
+    ) -> str | None:
+        """
+        Resolve full ticker description from IOL API.
+
+        Strategy:
+        1) Try quote endpoints (.../Cotizacion).
+        2) Fallback to seriehistorica and read descripcionTitulo.
+        """
+        market_norm = (market or "").strip()
+        symbol_norm = (symbol or "").strip()
+        if not market_norm or not symbol_norm:
+            return None
+
+        for template in IOL_COTIZACION_PATHS:
+            path = template.format(mercado=market_norm, simbolo=symbol_norm)
+            try:
+                resp = await self._request("GET", path)
+            except httpx.HTTPError:
+                continue
+            if resp.status_code in (404, 405):
+                continue
+            if resp.status_code >= 400:
+                continue
+            try:
+                payload = resp.json()
+            except ValueError:
+                continue
+            description = _extract_description_from_payload(payload)
+            if description:
+                return description
+
+        now = datetime.now(timezone.utc)
+        start = now - timedelta(days=max(lookback_days, 1))
+        try:
+            items = await self.get_serie_historica(
+                mercado=market_norm,
+                simbolo=symbol_norm,
+                fecha_desde=start.strftime("%Y-%m-%d"),
+                fecha_hasta=now.strftime("%Y-%m-%d"),
+                ajustada="ajustada",
+            )
+        except Exception:
+            return None
+
+        for item in reversed(items):
+            value = (item.descripcionTitulo or "").strip()
+            if value:
+                return value
+        return None
+
+    async def get_ticker_last_price(
+        self,
+        *,
+        market: str,
+        symbol: str,
+        lookback_days: int = 7,
+    ) -> float | None:
+        """
+        Resolve current last price for a ticker.
+
+        Strategy:
+        1) Try quote endpoints (.../Cotizacion).
+        2) Fallback to latest seriehistorica ultimoPrecio.
+        """
+        market_norm = (market or "").strip()
+        symbol_norm = (symbol or "").strip()
+        if not market_norm or not symbol_norm:
+            return None
+
+        for template in IOL_COTIZACION_PATHS:
+            path = template.format(mercado=market_norm, simbolo=symbol_norm)
+            try:
+                resp = await self._request("GET", path)
+            except httpx.HTTPError:
+                continue
+            if resp.status_code in (404, 405):
+                continue
+            if resp.status_code >= 400:
+                continue
+            try:
+                payload = resp.json()
+            except ValueError:
+                continue
+            price = _extract_last_price_from_payload(payload)
+            if price is not None and price > 0:
+                return price
+
+        now = datetime.now(timezone.utc)
+        start = now - timedelta(days=max(lookback_days, 1))
+        for ajustada in IOL_SERIE_AJUSTADA_PATHS:
+            try:
+                items = await self.get_serie_historica(
+                    mercado=market_norm,
+                    simbolo=symbol_norm,
+                    fecha_desde=start.strftime("%Y-%m-%d"),
+                    fecha_hasta=now.strftime("%Y-%m-%d"),
+                    ajustada=ajustada,
+                )
+            except Exception:
+                continue
+            for item in reversed(items):
+                price = float(item.ultimoPrecio or 0)
+                if price > 0:
+                    return price
+        return None
+
     async def buy_stock(
         self,
         *,
@@ -293,3 +507,80 @@ class IOLClient:
         if last_status_error is not None:
             raise last_status_error
         raise IOLClientError("Unable to submit order: all operar endpoints failed")
+
+
+def _extract_description_from_payload(payload: Any) -> str | None:
+    """Extract instrument description from various IOL payload shapes."""
+    if isinstance(payload, dict):
+        for key in ("descripcionTitulo", "descripcion", "description", "nombre"):
+            value = payload.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        nested = payload.get("titulo")
+        if isinstance(nested, dict):
+            for key in ("descripcion", "description", "nombre"):
+                value = nested.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+        return None
+
+    if isinstance(payload, list):
+        for item in payload:
+            value = _extract_description_from_payload(item)
+            if value:
+                return value
+    return None
+
+
+def _extract_last_price_from_payload(payload: Any) -> float | None:
+    """Extract last price from typical IOL quote payload fields."""
+    if isinstance(payload, dict):
+        for key in (
+            "ultimoPrecio",
+            "ultimo",
+            "precioUltimo",
+            "lastPrice",
+            "last",
+            "precio",
+            "cierre",
+        ):
+            value = _coerce_positive_float(payload.get(key))
+            if value is not None:
+                return value
+        nested = payload.get("titulo")
+        if isinstance(nested, dict):
+            value = _extract_last_price_from_payload(nested)
+            if value is not None:
+                return value
+        return None
+
+    if isinstance(payload, list):
+        for item in payload:
+            value = _extract_last_price_from_payload(item)
+            if value is not None:
+                return value
+    return None
+
+
+def _coerce_positive_float(value: Any) -> float | None:
+    """Convert unknown value to positive float."""
+    if isinstance(value, (int, float)):
+        num = float(value)
+        return num if num > 0 else None
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return None
+        if "," in raw and "." in raw:
+            if raw.rfind(",") > raw.rfind("."):
+                raw = raw.replace(".", "").replace(",", ".")
+            else:
+                raw = raw.replace(",", "")
+        else:
+            raw = raw.replace(",", ".")
+        try:
+            num = float(raw)
+        except ValueError:
+            return None
+        return num if num > 0 else None
+    return None

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.db import get_connection
 from app.deps import get_iol_client
-from app.iol_client import IOLClient
+from app.iol_client import IOLClient, IOLClientError
 from app.schemas import AvailableFundsResponse, PortafolioResponse
 from app.trade_journal.available_funds import (
     load_latest_available_funds_snapshot,
@@ -25,6 +25,11 @@ async def get_portfolio(
     """
     try:
         return await iol_client.get_portafolio()
+    except IOLClientError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        ) from e
     except httpx.HTTPStatusError as e:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -56,6 +61,11 @@ async def get_available_funds(
             iol_client,
             source="account/available-funds/bootstrap",
         )
+    except IOLClientError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        ) from e
     except httpx.HTTPStatusError as e:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -86,6 +96,11 @@ async def sync_available_funds(
             iol_client,
             source="account/available-funds/sync",
         )
+    except IOLClientError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        ) from e
     except httpx.HTTPStatusError as e:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

@@ -158,10 +158,18 @@ class PortfolioPositionResponse(BaseModel):
     gain_money: float
     valuation: float
     available_immediate: float | None = None
+    stop_loss_limit: float | None = None
+    take_profit_limit: float | None = None
     updated_at: datetime
 
     @classmethod
-    def from_row(cls, row) -> "PortfolioPositionResponse":
+    def from_row(
+        cls,
+        row,
+        *,
+        stop_loss_limit: float | None = None,
+        take_profit_limit: float | None = None,
+    ) -> "PortfolioPositionResponse":
         return cls(
             symbol=row.symbol,
             market=row.market,
@@ -180,6 +188,8 @@ class PortfolioPositionResponse(BaseModel):
             gain_money=row.gain_money,
             valuation=row.valuation,
             available_immediate=row.available_immediate,
+            stop_loss_limit=stop_loss_limit,
+            take_profit_limit=take_profit_limit,
             updated_at=row.updated_at,
         )
 
@@ -194,14 +204,46 @@ class PortfolioSyncResponse(BaseModel):
     removed: int
 
 
+class PortfolioPositionLimitsUpdateRequest(BaseModel):
+    symbol: str
+    market: str
+    plazo: str
+    currency: str
+    stop_loss_enabled: bool = False
+    take_profit_enabled: bool = False
+    stop_loss_price: float | None = Field(default=None, gt=0)
+    take_profit_price: float | None = Field(default=None, gt=0)
+
+
+class PortfolioPositionLimitsUpdateResponse(BaseModel):
+    ok: bool = True
+    monitor_id: int
+    status: Literal["scheduled", "monitoring", "completed", "timeout", "error"]
+    symbol: str
+    market: str
+    plazo: str
+    currency: str
+    stop_loss_enabled: bool
+    take_profit_enabled: bool
+    stop_loss_price: float | None = None
+    take_profit_price: float | None = None
+    updated_at: datetime
+
+
 # --- Qualified stocks signals ---
 
 
 class QualifiedStockSignalResponse(BaseModel):
     symbol: str
+    description: str | None = None
+    sp500: bool = False
+    market_scope: Literal["argentina", "eeuu"] = "argentina"
     market: str
     timeframe: str
     currency: str
+    signal_state: Literal["buy", "sell", "none"]
+    signal_event: Literal["buy", "sell", "none"]
+    # Backward-compatible alias (equals signal_event).
     signal: Literal["buy", "sell", "none"]
     has_buy_signal: bool
     has_sell_signal: bool
@@ -273,6 +315,56 @@ class StockSellRequest(StockBuyRequest):
 
 class StockSellResponse(StockBuyResponse):
     pass
+
+
+class StockLastPriceResponse(BaseModel):
+    symbol: str
+    market: str
+    last_price: float
+    source: Literal["live"] = "live"
+
+
+class TradeJournalOperationResponse(BaseModel):
+    deal_id: str
+    stream_id: str
+    opened_at: datetime
+    closed_at: datetime | None = None
+    symbol: str
+    market: str
+    plazo: str
+    currency: str
+    quantity: float
+    entry_price: float
+    exit_price: float | None = None
+    entry_gross_amount: float
+    exit_gross_amount: float | None = None
+    commission_rate: float
+    commission_amount: float
+    cash_flow_amount: float
+    realized_pnl_amount: float | None = None
+    realized_pnl_percent: float | None = None
+    profitability: Literal["profit", "loss", "breakeven", "open"]
+    status: Literal["open", "closed"]
+    open_execution_kind: Literal["manual", "stop_loss", "take_profit", "linked"] = "manual"
+    close_execution_kind: Literal["manual", "stop_loss", "take_profit", "linked"] | None = None
+    buy_broker_operation_id: int | None = None
+    sell_broker_operation_id: int | None = None
+    broker_status: str | None = None
+    broker_terminal: bool | None = None
+    broker_filled: bool | None = None
+
+
+class TradeJournalOperationsResponse(BaseModel):
+    count: int
+    total: int
+    commission_rate: float
+    profitable_count: int
+    loss_count: int
+    breakeven_count: int
+    open_count: int
+    realized_pnl_by_currency: dict[str, float] = Field(default_factory=dict)
+    commission_by_currency: dict[str, float] = Field(default_factory=dict)
+    items: list[TradeJournalOperationResponse] = Field(default_factory=list)
 
 
 # --- Trade journal (event sourcing) ---

@@ -1,22 +1,40 @@
 import './App.css'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { MarketSourcePanel } from './components/MarketSourcePanel'
 import { TopNav } from './components/TopNav'
-import { HomePage } from './pages/HomePage'
-import { NotFoundPage } from './pages/NotFoundPage'
 import { PortfolioPage } from './pages/PortfolioPage'
 import { QualifiedSignalsPage } from './pages/QualifiedSignalsPage'
+import { TradeJournalPage } from './pages/TradeJournalPage'
+
+function MarketScopedShell() {
+  return (
+    <main className="signals-workspace">
+      <MarketSourcePanel />
+
+      <section className="app-shell signals-shell">
+        <TopNav />
+        <Outlet />
+      </section>
+    </main>
+  )
+}
+
+function RedirectToPortfolio() {
+  const location = useLocation()
+  return <Navigate to={{ pathname: '/portfolio', search: location.search }} replace />
+}
 
 function App() {
   return (
-    <main className="app-shell">
-      <TopNav />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
+    <Routes>
+      <Route element={<MarketScopedShell />}>
+        <Route path="/" element={<RedirectToPortfolio />} />
         <Route path="/portfolio" element={<PortfolioPage />} />
         <Route path="/signals" element={<QualifiedSignalsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </main>
+        <Route path="/trade-journal" element={<TradeJournalPage />} />
+        <Route path="*" element={<RedirectToPortfolio />} />
+      </Route>
+    </Routes>
   )
 }
 

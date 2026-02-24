@@ -1,15 +1,35 @@
+const REQUEST_TIMEOUT_ERROR_MESSAGE = 'Превышено время ожидания ответа сервера.'
+
+export function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  )
+}
+
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number,
 ): Promise<Response> {
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  let timedOut = false
+  const timer = window.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
   try {
-    return await fetch(url, {
-      ...init,
-      signal: controller.signal,
-    })
+    try {
+      return await fetch(url, {
+        ...init,
+        signal: controller.signal,
+      })
+    } catch (error) {
+      if (timedOut && isAbortError(error)) {
+        throw new Error(REQUEST_TIMEOUT_ERROR_MESSAGE)
+      }
+      throw error
+    }
   } finally {
     window.clearTimeout(timer)
   }

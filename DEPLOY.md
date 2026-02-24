@@ -1,0 +1,39 @@
+# Deploy with Docker (e.g. home server)
+
+No access to your server from here; run these steps on the server (or copy the repo there and run).
+
+## On the server
+
+1. **Install Docker and Docker Compose** (if not already):
+   - Linux: [Install Docker Engine](https://docs.docker.com/engine/install/) and [Compose V2](https://docs.docker.com/compose/install/).
+
+2. **Clone the repo** (or copy it, e.g. via `rsync`/`scp` from your machine):
+   ```bash
+   git clone <your-repo-url> iol_trading && cd iol_trading
+   ```
+
+3. **Create `.env`** from the example and set required values:
+   ```bash
+   cp .env.example .env
+   # Edit .env: set IOL_USERNAME, IOL_PASSWORD, DB_PASSWORD (and optionally DB_NAME, DB_USER)
+   ```
+
+4. **Start stack**:
+   ```bash
+   docker compose up -d
+   ```
+
+5. **Open the app** at `http://<server-ip>` or `http://localhost` (port 80). Frontend serves the SPA and proxies `/api` to the backend.
+
+## Optional: use existing PostgreSQL
+
+If PostgreSQL already runs on the host (or elsewhere), do **not** start the `postgres` service and point the backend at that DB:
+
+- In `.env`: set `DB_HOST` to the host that runs Postgres (from the backend container: use the host’s Docker gateway IP or `host.docker.internal` on Docker Desktop).
+- In `docker-compose.yml`: remove or comment out the `postgres` service and the `depends_on` of `backend` on `postgres`; create the `trading` database and user on that server and use those credentials in `.env`.
+
+## Useful commands
+
+- Logs: `docker compose logs -f`
+- Stop: `docker compose down`
+- Rebuild after code changes: `docker compose up -d --build`

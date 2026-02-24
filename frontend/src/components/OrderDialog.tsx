@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { formatCurrency, formatNumber, normalizeCurrencyCode } from '../lib/format'
 import type { OrderRiskDefaultsResponse } from '../types/stocks'
 
@@ -12,12 +13,14 @@ function sanitizeDecimalInput(value: string): string {
   return `${integerPart}.${rest.join('')}`
 }
 
-type OrderDialogProps = {
+export type OrderDialogProps = {
   side: OrderSide
   symbol: string
   market: string
   currency: string
   price: number | null
+  isPriceLoading: boolean
+  priceSource: 'live' | 'snapshot' | 'none'
   isFundsLoading: boolean
   fundsError: string | null
   fundsCurrency: string | null
@@ -38,6 +41,7 @@ type OrderDialogProps = {
   orderAmount: number | null
   projectedFreeAfter: number | null
   isSubmitting: boolean
+  errorMessage?: string | null
   onCancel: () => void
   onSubmit: () => void
 }
@@ -48,6 +52,8 @@ export function OrderDialog({
   market,
   currency,
   price,
+  isPriceLoading,
+  priceSource,
   isFundsLoading,
   fundsError,
   fundsCurrency,
@@ -68,17 +74,45 @@ export function OrderDialog({
   orderAmount,
   projectedFreeAfter,
   isSubmitting,
+  errorMessage,
   onCancel,
   onSubmit,
 }: OrderDialogProps) {
+  const mousedownOnOverlayRef = useRef(false)
+
+  function handleOverlayMouseDown(event: React.MouseEvent) {
+    mousedownOnOverlayRef.current = event.target === event.currentTarget
+  }
+
+  function handleOverlayClick(event: React.MouseEvent) {
+    if (mousedownOnOverlayRef.current && event.target === event.currentTarget) {
+      onCancel()
+    }
+    mousedownOnOverlayRef.current = false
+  }
+
   return (
-    <div className="modal-overlay" onClick={onCancel}>
-      <div className="modal-card" onClick={(event) => event.stopPropagation()}>
+    <div
+      className="modal-overlay"
+      onMouseDown={handleOverlayMouseDown}
+      onClick={handleOverlayClick}
+    >
+      <div className="modal-card">
         <h2>{side === 'buy' ? 'Покупка акции' : 'Продажа акции'}</h2>
         <p className="subtitle">
           {symbol} · {market} · {normalizeCurrencyCode(currency)}
         </p>
-        <p className="subtitle">Цена: {price === null ? '-' : formatCurrency(price, currency)}</p>
+        <p className="subtitle">
+          Цена:{' '}
+          {price === null ? '-' : formatCurrency(price, currency)}{' '}
+          {isPriceLoading
+            ? '(обновление...)'
+            : priceSource === 'live'
+              ? '(live)'
+              : priceSource === 'snapshot'
+                ? '(snapshot)'
+                : ''}
+        </p>
         <p className="subtitle">
           {isFundsLoading
             ? 'Доступный лимит: загрузка...'
@@ -154,6 +188,7 @@ export function OrderDialog({
             </span>
           )}
         </p>
+        {errorMessage ? <div className="status error modal-status">{errorMessage}</div> : null}
         <div className="modal-actions">
           <button type="button" className="btn secondary" onClick={onCancel} disabled={isSubmitting}>
             Отмена

@@ -8,7 +8,7 @@ from fastapi import APIRouter, FastAPI, Depends, HTTPException, status
 
 from app.config import load_settings
 from app.db import close_pool, ensure_core_schema, init_pool
-from app.deps import get_settings, get_token_service
+from app.deps import get_token_service
 from app.iol_client import IOLClient
 from app.routes import (
     health_router,
@@ -19,6 +19,7 @@ from app.routes import (
 )
 from app.token_service import TokenService
 from app.trade_journal.linked_orders_reconciler import run_linked_orders_reconciler
+from app.trade_journal.order_status_reconciler import run_order_status_reconciler
 
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,9 +33,18 @@ async def lifespan(app: FastAPI):
         await ensure_core_schema(conn)
     token_service = TokenService(settings)
     iol_client = IOLClient(settings, token_service)
+    app.state.settings = settings
+    app.state.token_service = token_service
+    app.state.iol_client = iol_client
     reconciler_stop_event = asyncio.Event()
     reconciler_task = asyncio.create_task(
         run_linked_orders_reconciler(
+            stop_event=reconciler_stop_event,
+            iol_client=iol_client,
+        )
+    )
+    order_status_reconciler_task = asyncio.create_task(
+        run_order_status_reconciler(
             stop_event=reconciler_stop_event,
             iol_client=iol_client,
         )
@@ -43,13 +53,26 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         reconciler_stop_event.set()
+        task_errors: list[Exception] = []
         try:
             await asyncio.wait_for(reconciler_task, timeout=5.0)
         except asyncio.TimeoutError:
             reconciler_task.cancel()
             with suppress(asyncio.CancelledError):
                 await reconciler_task
+        except Exception as exc:
+            task_errors.append(exc)
+        try:
+            await asyncio.wait_for(order_status_reconciler_task, timeout=5.0)
+        except asyncio.TimeoutError:
+            order_status_reconciler_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await order_status_reconciler_task
+        except Exception as exc:
+            task_errors.append(exc)
         await close_pool()
+        if task_errors:
+            raise task_errors[0]
 
 
 app = FastAPI(

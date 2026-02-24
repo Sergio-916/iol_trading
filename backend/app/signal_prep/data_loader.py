@@ -1,35 +1,49 @@
 """
 Load OHLCV stock data and ticker list from PostgreSQL for backtesting and live alerts.
 
-When loading a symbol, if the latest date in DB is before today, fetches missing days
-from IOL API and upserts them into the ohlcv table, then returns the full series.
+When loading a symbol, if the latest date in DB is stale, fetches missing days
+and upserts them into the ohlcv table, then returns the full series.
+Backfill is performed via broker API (IOL) with fallback modes.
 """
 
 import asyncio
+import logging
 import yaml
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from threading import Lock
 
 import asyncpg
 import pandas as pd
 
 from app.config import Settings, load_settings
 from app.db import connect
-from app.iol_client import IOLClient
+from app.iol_client import IOLClient, IOLClientError
 from app.model import Ticker
 from app.token_service import TokenService
 from app.utils import CONFIG_YAML_PATH
 
+logger = logging.getLogger(__name__)
+
 OHLCV_TABLE = "ohlcv"
 TICKERS_TABLE = "tickers-arg"
+# TICKERS_TABLE = "tickers-eeuu"
+
 DATE_FMT = "%Y-%m-%d"
 AJUSTADA = "ajustada"
+AJUSTADA_FALLBACK = "sinAjustar"
+AJUSTADA_MODES = (AJUSTADA, AJUSTADA_FALLBACK)
+US_MARKETS = ("nASDAQ", "nYSE", "aMEX")
+US_MARKET_CANONICAL = {"nasdaq", "nyse", "amex"}
 
 # Map config timeframe to DB value (fetch_ohlcv_to_db uses "daily")
 TIMEFRAME_ALIASES = {"1d": "daily", "daily": "daily"}
 
 # Project root for .env path when run as script
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+_SHARED_IOL_CLIENT: IOLClient | None = None
+_SHARED_IOL_TOKEN_SERVICE: TokenService | None = None
+_SHARED_IOL_CLIENT_LOCK = Lock()
 
 
 def _get_settings() -> Settings:
@@ -58,6 +72,26 @@ def _date_from_fecha_hora(fecha_hora: str) -> str | None:
     return None
 
 
+def _get_shared_iol_client(settings: Settings) -> IOLClient:
+    """Reuse one IOL client/token service in-process to avoid login storms."""
+    global _SHARED_IOL_CLIENT, _SHARED_IOL_TOKEN_SERVICE
+    with _SHARED_IOL_CLIENT_LOCK:
+        if _SHARED_IOL_CLIENT is None or _SHARED_IOL_TOKEN_SERVICE is None:
+            _SHARED_IOL_TOKEN_SERVICE = TokenService(settings)
+            _SHARED_IOL_CLIENT = IOLClient(settings, _SHARED_IOL_TOKEN_SERVICE)
+        return _SHARED_IOL_CLIENT
+
+
+def _latest_expected_ohlcv_date(*, timeframe: str, now_date: date) -> date:
+    """
+    Latest date that should already be persisted in ohlcv.
+    For daily timeframe we expect completed bars up to previous UTC day.
+    """
+    if timeframe == "daily":
+        return now_date - timedelta(days=1)
+    return now_date
+
+
 async def _backfill_missing_from_iol(
     conn: asyncpg.Connection,
     symbol: str,
@@ -68,19 +102,39 @@ async def _backfill_missing_from_iol(
     settings: Settings,
 ) -> int:
     """Fetch date range from IOL API and upsert into ohlcv. Returns number of rows inserted."""
-    token_service = TokenService(settings)
-    iol_client = IOLClient(settings, token_service)
+    iol_client = _get_shared_iol_client(settings)
+    market_candidates = _build_market_candidates(market)
+
+    items = []
+    for market_candidate in market_candidates:
+        for ajustada_mode in AJUSTADA_MODES:
+            try:
+                fetched = await iol_client.get_serie_historica(
+                    mercado=market_candidate,
+                    simbolo=symbol,
+                    fecha_desde=fecha_desde,
+                    fecha_hasta=fecha_hasta,
+                    ajustada=ajustada_mode,
+                )
+            except IOLClientError as exc:
+                # Auth backoff/missing creds should short-circuit the backfill loop.
+                message = str(exc).lower()
+                if "auth temporarily backoff" in message or "auth unavailable" in message:
+                    logger.debug("Skipping IOL backfill for %s due auth issue: %s", symbol, exc)
+                    return 0
+                fetched = []
+            except Exception:
+                fetched = []
+            if fetched:
+                items = fetched
+                break
+        if items:
+            break
+
     count = 0
-    try:
-        items = await iol_client.get_serie_historica(
-            mercado=market,
-            simbolo=symbol,
-            fecha_desde=fecha_desde,
-            fecha_hasta=fecha_hasta,
-            ajustada=AJUSTADA,
-        )
-    except Exception:
+    if not items:
         return 0
+
     for item in items:
         date_str = _date_from_fecha_hora(item.fechaHora)
         if not date_str:
@@ -113,6 +167,24 @@ async def _backfill_missing_from_iol(
     return count
 
 
+def _build_market_candidates(market: str) -> list[str]:
+    """
+    Build ordered market candidates for IOL request fallback.
+    Primary market goes first; for US aliases append common US markets.
+    """
+    primary = (market or "").strip()
+    if not primary:
+        return ["bCBA"]
+
+    candidates: list[str] = [primary]
+    normalized = primary.lower().replace("_", "").replace("-", "")
+    if normalized in US_MARKET_CANONICAL:
+        for fallback in US_MARKETS:
+            if fallback not in candidates:
+                candidates.append(fallback)
+    return candidates
+
+
 def _rows_to_dataframe(rows: list) -> pd.DataFrame | None:
     """Build DataFrame with DatetimeIndex from DB rows."""
     if not rows:
@@ -127,7 +199,7 @@ def _rows_to_dataframe(rows: list) -> pd.DataFrame | None:
 
 
 async def _load_ohlcv_async(symbol: str, market: str, timeframe: str) -> pd.DataFrame | None:
-    """Fetch OHLCV from DB; if last date is before today, backfill missing days from IOL and re-query."""
+    """Fetch OHLCV from DB; if stale, backfill missing days via IOL API and re-query."""
     timeframe = _normalize_timeframe(timeframe)
     settings = _get_settings()
     conn = await connect(settings)
@@ -151,13 +223,19 @@ async def _load_ohlcv_async(symbol: str, market: str, timeframe: str) -> pd.Data
             except (ValueError, TypeError):
                 last_dt = None
             now = datetime.now(timezone.utc).date()
-            if last_dt is not None and last_dt < now:
+            target_dt = _latest_expected_ohlcv_date(timeframe=timeframe, now_date=now)
+            if last_dt is not None and last_dt < target_dt:
                 fecha_desde = (last_dt + timedelta(days=1)).strftime(DATE_FMT)
-                fecha_hasta = now.strftime(DATE_FMT)
+                fecha_hasta = target_dt.strftime(DATE_FMT)
                 if fecha_desde <= fecha_hasta:
                     await _backfill_missing_from_iol(
-                        conn, symbol, market, timeframe,
-                        fecha_desde, fecha_hasta, settings,
+                        conn,
+                        symbol,
+                        market,
+                        timeframe,
+                        fecha_desde,
+                        fecha_hasta,
+                        settings,
                     )
                     rows = await conn.fetch(
                         f'''

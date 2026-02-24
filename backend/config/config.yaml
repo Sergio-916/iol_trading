@@ -15,9 +15,9 @@ signal:
   macd_slow: 26
   macd_signal: 9
   atr_period: 14
-  min_adx: 20
-  vol_mult: 1.0 #множитель объёма: Volume > vol_mult * VolSMA
-  use_rsi: true #использовать RSI (вместо MACD)
+  min_adx: 13
+  vol_mult: 0.7 #множитель объёма: Volume > vol_mult * VolSMA
+  use_rsi: false #использовать RSI (вместо MACD)
   use_macd: false #использовать MACD (вместо RSI)
   vol_sma: 20
   crypto_ema_fast: 12
@@ -39,6 +39,10 @@ alert:
   telegram_chat_id: "PUT_YOURS"
 run_mode: "live"
 backtest:
+  base_cash_arg: 500000
+  base_cash_usd: 200
+  base_cash_eeuu: 2000
+
   sharpe_ratio_threshold: 1.4 #Доходность на единицу риска (волатильности)
   max_drawdown_threshold: 30 #Максимальная просадка
   win_rate_threshold: 50 #Процент выигрышных сделок
@@ -49,3 +53,9 @@ backtest:
   usd_win_rate_threshold: 60 #для USD тикеров
   usd_sqn_threshold: 1 #для USD тикеров
   usd_return_threshold: 13 #Процент прибыли для USD тикеров
+  eeuu_market_sharpe_ratio_threshold: 0.3
+  eeuu_market_max_drawdown_threshold: 45 #для USD тикеров
+  eeuu_market_win_rate_threshold: 60 #для USD тикеров
+  eeuu_market_sqn_threshold: 0.7 #для USD тикеров
+  eeuu_market_return_threshold: 10 #Процент прибыли для USD тикеров
+

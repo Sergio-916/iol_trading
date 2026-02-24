@@ -1,0 +1,50 @@
+# IOL Trading: backend (FastAPI), frontend (nginx + SPA), PostgreSQL.
+# From repo root: docker compose up -d
+# App: http://localhost:80 (frontend proxies /api to backend).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-trading}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:-trading}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-trading} -d ${DB_NAME:-trading}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      IOL_USERNAME: ${IOL_USERNAME:?Set IOL_USERNAME in .env}
+      IOL_PASSWORD: ${IOL_PASSWORD:?Set IOL_PASSWORD in .env}
+      IOL_BASE_URL: ${IOL_BASE_URL:-https://api.invertironline.com}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-trading}
+      DB_USER: ${DB_USER:-trading}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

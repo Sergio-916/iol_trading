@@ -3,9 +3,8 @@ import pandas as pd
 from backtesting import Backtest, Strategy
 from backtesting.lib import SignalStrategy, TrailingStrategy
 
-from app.signal_prep.indicators import add_indicators
 from app.model import BacktestResult
-from app.signal_prep.signals import trend_signals
+from app.signal_prep.pipeline import apply_signal_pipeline, resolve_signal_pipeline_params
 from app.utils import CONFIG_YAML_PATH, is_qualified
 from app.utils import ConfigData
 
@@ -15,6 +14,40 @@ stats_params = [
 ]
 
 config = ConfigData(str(CONFIG_YAML_PATH))
+
+
+def _is_eeuu_market(market: str | None) -> bool:
+    """Detect US exchanges by market code/alias."""
+    raw = (market or "").strip()
+    if not raw:
+        return False
+    normalized = raw.lower().replace("_", "").replace("-", "")
+    return normalized in {"nyse", "nasdaq", "amex", "2", "3", "4"}
+
+
+def _resolve_base_cash(ticker) -> float:
+    """
+    Resolve initial backtest cash from config.
+    Priority:
+    1) eeuu market -> backtest.base_cash_eeuu
+    2) USD currency -> backtest.base_cash_usd
+    3) default -> backtest.base_cash_arg
+    """
+    bt_cfg = getattr(config, "backtest", None)
+    base_cash_arg = float(getattr(bt_cfg, "base_cash_arg", 500_000))
+    base_cash_usd = float(getattr(bt_cfg, "base_cash_usd", 200))
+    base_cash_eeuu = float(getattr(bt_cfg, "base_cash_eeuu", 2_000))
+
+    if ticker is None:
+        return base_cash_arg
+
+    market = getattr(ticker, "market", None)
+    currency = getattr(ticker, "currency", None)
+    if _is_eeuu_market(market):
+        return base_cash_eeuu
+    if str(currency).upper() == "USD":
+        return base_cash_usd
+    return base_cash_arg
 
 def backtest(df, crypto=False, ticker=None):
     """Run backtest. ticker: Ticker. Returns BacktestResult if qualified else None."""
@@ -29,55 +62,8 @@ def backtest(df, crypto=False, ticker=None):
     if df.empty or len(df) < 2:
         return None
 
-    sig_cfg = config.signal
-    if crypto:
-        ema_fast = sig_cfg.crypto_ema_fast
-        ema_slow = sig_cfg.crypto_ema_slow
-        rsi_period = sig_cfg.crypto_rsi_period
-        adx_period = sig_cfg.crypto_adx_period
-        vol_sma = sig_cfg.crypto_vol_sma
-        macd_fast = sig_cfg.crypto_macd_fast
-        macd_slow = sig_cfg.crypto_macd_slow
-        macd_signal = sig_cfg.crypto_macd_signal
-        atr_period = sig_cfg.crypto_atr_period
-        min_adx = sig_cfg.crypto_min_adx
-        vol_mult = sig_cfg.crypto_vol_mult
-        use_rsi = sig_cfg.crypto_use_rsi
-        use_macd = sig_cfg.crypto_use_macd
-    else:
-        ema_fast = sig_cfg.ema_fast
-        ema_slow = sig_cfg.ema_slow
-        rsi_period = sig_cfg.rsi_period
-        adx_period = sig_cfg.adx_period
-        vol_sma = sig_cfg.vol_sma
-        macd_fast = sig_cfg.macd_fast
-        macd_slow = sig_cfg.macd_slow
-        macd_signal = sig_cfg.macd_signal
-        atr_period = sig_cfg.atr_period
-        min_adx = sig_cfg.min_adx
-        vol_mult = sig_cfg.vol_mult
-        use_rsi = sig_cfg.use_rsi
-        use_macd = sig_cfg.use_macd
-
-    df = add_indicators(
-        df,
-        ema_fast=ema_fast,
-        ema_slow=ema_slow,
-        rsi_period=rsi_period,
-        adx_period=adx_period,
-        vol_sma=vol_sma,
-        macd_fast=macd_fast,
-        macd_slow=macd_slow,
-        macd_signal=macd_signal,
-        atr_period=atr_period,
-    )
-    df = trend_signals(
-        df,
-        min_adx=min_adx,
-        vol_mult=vol_mult,
-        use_rsi=use_rsi,
-        use_macd=use_macd,
-    )
+    params = resolve_signal_pipeline_params(config.signal, crypto=crypto)
+    df = apply_signal_pipeline(df, params)
 
     # Backtest expects columns Open, High, Low, Close, (Volume); normalize from lowercase
     column_map = {
@@ -142,9 +128,7 @@ def backtest(df, crypto=False, ticker=None):
     if df_bt.index.tz is not None:
         df_bt.index = df_bt.index.tz_localize(None)
 
-    base_cash = 500_000
-    if getattr(ticker, "currency", "ARS") == "USD":
-        base_cash = 200
+    base_cash = _resolve_base_cash(ticker)
     bt = Backtest(
         df_bt, TrendStrategy, cash=base_cash, commission=0.0005, finalize_trades=True
     )  # 5 bps
@@ -153,7 +137,11 @@ def backtest(df, crypto=False, ticker=None):
 
     # print(stats["_trades"])
 
-    if ticker and is_qualified(stats, currency=getattr(ticker, "currency", None)):
+    if ticker and is_qualified(
+        stats,
+        currency=getattr(ticker, "currency", None),
+        market=getattr(ticker, "market", None),
+    ):
         symbol = getattr(ticker, "symbol", str(ticker))
         print(f"  -> Qualified")
         print(f"=== {symbol} ===")

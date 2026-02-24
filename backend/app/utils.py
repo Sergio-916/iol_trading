@@ -38,18 +38,40 @@ class ConfigData:
 config = ConfigData(str(CONFIG_YAML_PATH))
 
 
-def _backtest_threshold(name: str, default, currency: str | None = None):
+def _is_eeuu_market(market: str | None) -> bool:
+    """Return True when market belongs to US exchanges."""
+    raw = (market or "").strip()
+    if not raw:
+        return False
+    normalized = raw.lower().replace("_", "").replace("-", "")
+    if normalized in {"nyse", "nasdaq", "amex"}:
+        return True
+    if normalized in {"2", "3", "4"}:
+        return True
+    return False
+
+
+def _backtest_threshold(
+    name: str,
+    default,
+    currency: str | None = None,
+    market: str | None = None,
+):
     """Read backtest threshold from config with default if section or key is missing."""
     bt = getattr(config, "backtest", None)
     if bt is None:
         return default
+    if _is_eeuu_market(market):
+        eeuu_name = f"eeuu_market_{name}"
+        if hasattr(bt, eeuu_name):
+            return getattr(bt, eeuu_name)
     if currency and str(currency).upper() == "USD":
         usd_name = f"usd_{name}"
         if hasattr(bt, usd_name):
             return getattr(bt, usd_name)
     return getattr(bt, name, default)
 
-def is_qualified(stats, currency: str | None = None) -> bool:
+def is_qualified(stats, currency: str | None = None, market: str | None = None) -> bool:
     """Return True if a single backtest result (one ticker) meets all criteria."""
     try:
         sharpe = stats["Sharpe Ratio"]
@@ -62,9 +84,9 @@ def is_qualified(stats, currency: str | None = None) -> bool:
     if pd.isna(sharpe) or pd.isna(max_dd) or pd.isna(win_rate) or pd.isna(sqn) or pd.isna(ret):
         return False
     return (
-        sharpe >= _backtest_threshold("sharpe_ratio_threshold", 0.8, currency)
-        and max_dd <= _backtest_threshold("max_drawdown_threshold", 25, currency)
-        and win_rate >= _backtest_threshold("win_rate_threshold", 25, currency)
-        and sqn >= _backtest_threshold("sqn_threshold", 1, currency)
-        and ret >= _backtest_threshold("return_threshold", 30, currency)
+        sharpe >= _backtest_threshold("sharpe_ratio_threshold", 0.8, currency, market)
+        and max_dd <= _backtest_threshold("max_drawdown_threshold", 25, currency, market)
+        and win_rate >= _backtest_threshold("win_rate_threshold", 25, currency, market)
+        and sqn >= _backtest_threshold("sqn_threshold", 1, currency, market)
+        and ret >= _backtest_threshold("return_threshold", 30, currency, market)
     )

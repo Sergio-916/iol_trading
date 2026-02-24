@@ -6,7 +6,7 @@ def trend_signals(
     min_adx: float = 20,
     vol_mult: float = 1.0,
     use_rsi: bool = True,
-    use_macd: bool = True,
+    use_macd: bool = False,
 ) -> pd.DataFrame:
     if use_rsi and use_macd:
         raise ValueError("Choose either RSI or MACD filter, not both.")

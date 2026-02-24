@@ -145,6 +145,59 @@ h1 {
   border: 1px solid rgba(136, 176, 202, 0.3);
 }
 
+.signals-workspace {
+  width: min(1560px, 100%);
+  margin: 1.2rem auto;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.signals-shell {
+  width: 100%;
+  margin: 0;
+}
+
+.signals-source-panel {
+  border-radius: 14px;
+  padding: 0.9rem;
+  background: linear-gradient(150deg, rgba(17, 57, 92, 0.95), rgba(11, 26, 35, 0.92));
+  border: 1px solid rgba(140, 169, 184, 0.2);
+  box-shadow: 0 20px 60px rgba(4, 13, 19, 0.28);
+  position: sticky;
+  top: 1.2rem;
+}
+
+.signals-source-title {
+  margin: 0.25rem 0 0.7rem;
+  font-size: 1rem;
+  color: #d6e8f2;
+}
+
+.signals-source-options {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 0.8rem;
+}
+
+.signals-source-btn {
+  border-radius: 10px;
+  border: 1px solid rgba(136, 176, 202, 0.35);
+  background: rgba(136, 176, 202, 0.12);
+  color: #d4e5ee;
+  font-weight: 600;
+  padding: 0.62rem 0.72rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.signals-source-btn.active {
+  background: #21b573;
+  border-color: #21b573;
+  color: #0b1a23;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -152,24 +205,11 @@ h1 {
   margin-bottom: 1rem;
 }
 
-.card-link {
-  text-decoration: none;
-  color: inherit;
-}
-
 .metric-card {
   border-radius: 14px;
   padding: 0.9rem 1rem;
   background: rgba(16, 39, 53, 0.85);
   border: 1px solid rgba(140, 169, 184, 0.2);
-}
-
-.metric-card.clickable {
-  cursor: pointer;
-}
-
-.metric-card.clickable:hover {
-  border-color: rgba(33, 181, 115, 0.8);
 }
 
 .metric-label {
@@ -197,6 +237,10 @@ h1 {
   overflow: auto;
   background: rgba(7, 20, 29, 0.75);
   border: 1px solid rgba(140, 169, 184, 0.2);
+}
+
+.journal-table {
+  min-width: 1180px;
 }
 
 table {
@@ -232,11 +276,28 @@ tbody tr:hover {
   font-weight: 700;
 }
 
+.symbol-link {
+  color: #d9ecf7;
+  text-decoration: none;
+}
+
+.symbol-link:hover {
+  color: #54df9c;
+  text-decoration: underline;
+}
+
 .meta {
   display: block;
   margin-top: 0.2rem;
   font-size: 0.76rem;
   color: #9fc0d4;
+}
+
+.ticker-description {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .portfolio-table-wrap .portfolio-table {
@@ -259,7 +320,7 @@ tbody tr:hover {
 }
 
 .portfolio-table-wrap .ticker-col {
-  width: 210px;
+  width: 180px;
 }
 
 .portfolio-table-wrap .ticker-description {
@@ -280,10 +341,33 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
-.portfolio-table-wrap .available-col {
-  width: 88px;
-  white-space: nowrap;
+.portfolio-table-wrap .limits-col {
+  width: 132px;
+  white-space: normal;
 }
+
+.portfolio-table-wrap .limits-trigger {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portfolio-table-wrap .limits-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* .portfolio-table-wrap .limits-trigger .meta {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+} */
 
 .portfolio-table-wrap .table-actions {
   gap: 0.25rem;
@@ -385,6 +469,14 @@ tbody tr:hover {
   justify-content: flex-end;
 }
 
+.modal-status {
+  margin-top: 0.8rem;
+}
+
+.limits-modal-actions {
+  justify-content: space-between;
+}
+
 .risk-defaults-note {
   margin-top: 0.55rem;
   font-size: 0.8rem;
@@ -421,6 +513,23 @@ tbody tr:hover {
     flex-direction: column;
   }
 
+  .signals-workspace {
+    grid-template-columns: 1fr;
+    margin: 0.6rem;
+  }
+
+  .signals-source-panel {
+    position: static;
+  }
+
+  .signals-source-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .signals-source-btn {
+    text-align: center;
+  }
+
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -451,5 +560,13 @@ tbody tr:hover {
   .tabs a {
     flex: 1;
     text-align: center;
+  }
+
+  .signals-source-options {
+    grid-template-columns: 1fr;
+  }
+
+  .signals-source-btn {
+    text-align: left;
   }
 }

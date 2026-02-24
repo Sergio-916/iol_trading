@@ -12,6 +12,7 @@ import asyncpg
 from app.schemas import PortafolioResponse
 
 PORTFOLIO_POSITIONS_TABLE = "portfolio_positions"
+_EEUU_MARKET_CODES = ("nyse", "nasdaq", "amex", "2", "3", "4")
 
 _PORTFOLIO_POSITIONS_DDL = [
     f'''
@@ -198,8 +199,39 @@ async def upsert_portfolio_positions(
     return upserted, removed
 
 
-async def load_portfolio_positions(conn: asyncpg.Connection) -> list[PortfolioPosition]:
-    """Load current portfolio positions from the database."""
+def _normalize_market_scope(value: str | None) -> str | None:
+    if value is None:
+        return None
+    raw = str(value).strip().lower().replace("-", "_")
+    if raw in {"argentina", "arg", "ar"}:
+        return "argentina"
+    if raw in {"eeuu", "usa", "us", "united_states", "unitedstates"}:
+        return "eeuu"
+    return None
+
+
+async def load_portfolio_positions(
+    conn: asyncpg.Connection,
+    market_scope: str | None = None,
+) -> list[PortfolioPosition]:
+    """Load current portfolio positions from the database filtered by market scope."""
+    normalized_scope = _normalize_market_scope(market_scope)
+    if market_scope is not None and normalized_scope is None:
+        raise ValueError(f"Unsupported market_scope: {market_scope!r}")
+
+    where_clause = ""
+    params: list[object] = []
+    if normalized_scope == "eeuu":
+        where_clause = (
+            "WHERE LOWER(REPLACE(REPLACE(TRIM(COALESCE(market, '')), '-', ''), '_', '')) = ANY($1::text[])"
+        )
+        params.append(list(_EEUU_MARKET_CODES))
+    elif normalized_scope == "argentina":
+        where_clause = (
+            "WHERE LOWER(REPLACE(REPLACE(TRIM(COALESCE(market, '')), '-', ''), '_', '')) <> ALL($1::text[])"
+        )
+        params.append(list(_EEUU_MARKET_CODES))
+
     rows = await conn.fetch(
         f'''
         SELECT
@@ -210,8 +242,10 @@ async def load_portfolio_positions(conn: asyncpg.Connection) -> list[PortfolioPo
             gain_percent, gain_money, valuation,
             available_immediate, updated_at
         FROM "{PORTFOLIO_POSITIONS_TABLE}"
+        {where_clause}
         ORDER BY symbol, market, plazo, currency
-        '''
+        ''',
+        *params,
     )
     return [
         PortfolioPosition(
