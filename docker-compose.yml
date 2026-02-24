@@ -27,8 +27,8 @@ services:
       IOL_USERNAME: ${IOL_USERNAME:?Set IOL_USERNAME in .env}
       IOL_PASSWORD: ${IOL_PASSWORD:?Set IOL_PASSWORD in .env}
       IOL_BASE_URL: ${IOL_BASE_URL:-https://api.invertironline.com}
-      DB_HOST: postgres
-      DB_PORT: 5432
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME:-trading}
       DB_USER: ${DB_USER:-trading}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}

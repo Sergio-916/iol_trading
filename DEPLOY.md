@@ -37,3 +37,24 @@ If PostgreSQL already runs on the host (or elsewhere), do **not** start the `pos
 - Logs: `docker compose logs -f`
 - Stop: `docker compose down`
 - Rebuild after code changes: `docker compose up -d --build`
+
+## Troubleshooting: "Site can't be reached" / ERR_ADDRESS_UNREACHABLE
+
+If you can't open `http://<server-ip>:8080` from another device:
+
+1. **Check the app on the server** (SSH in and run):
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080
+   ```
+   You should see `200`. If not, check `docker compose logs frontend`.
+
+2. **Open port 8080 in the firewall** (on the server):
+   - **ufw**: `sudo ufw allow 8080/tcp && sudo ufw status`
+   - **firewalld**: `sudo firewall-cmd --add-port=8080/tcp --permanent && sudo firewall-cmd --reload`
+   - Then try again from the other device.
+
+3. **Confirm the port is listening on all interfaces**:
+   ```bash
+   ss -tlnp | grep 8080
+   ```
+   You should see `0.0.0.0:8080` (not only `127.0.0.1:8080`).
