@@ -23,7 +23,7 @@ No access to your server from here; run these steps on the server (or copy the r
    docker compose up -d
    ```
 
-5. **Open the app** at `http://<server-ip>` or `http://localhost` (port 80). Frontend serves the SPA and proxies `/api` to the backend.
+5. **Open the app** at `http://<server-ip>:8080` or `http://localhost:8080`. Frontend serves the SPA and proxies `/api` to the backend. (If port 80 was free, you can change `8080:80` to `80:80` in `docker-compose.yml`.)
 
 ## Optional: use existing PostgreSQL
 

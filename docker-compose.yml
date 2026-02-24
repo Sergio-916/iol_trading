@@ -1,6 +1,6 @@
 # IOL Trading: backend (FastAPI), frontend (nginx + SPA), PostgreSQL.
 # From repo root: docker compose up -d
-# App: http://localhost:80 (frontend proxies /api to backend).
+# App: http://localhost:8080 (frontend proxies /api to backend). Change "8080" if port is in use.
 
 services:
   postgres:
@@ -42,7 +42,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "8080:80"
     depends_on:
       - backend
 
