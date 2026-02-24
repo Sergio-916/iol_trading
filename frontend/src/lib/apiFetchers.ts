@@ -23,6 +23,7 @@ import type {
 } from '../types/stocks'
 
 const DEFAULT_GET_TIMEOUT_MS = 20000
+const DEFAULT_POST_TIMEOUT_MS = 120000
 
 async function fetchJson<T>(
   url: string,
@@ -90,7 +91,7 @@ export async function fetchQualifiedSignals(
 export async function syncPortfolio(): Promise<PortfolioSyncResponse> {
   return fetchJson(makeApiUrl(PORTFOLIO_SYNC_PATH), {
     method: 'POST',
-    timeoutMs: 60000,
+    timeoutMs: DEFAULT_POST_TIMEOUT_MS,
   })
 }
 
@@ -99,7 +100,7 @@ export async function syncQualifiedSignals(
 ): Promise<QualifiedStockSignalsSyncResponse> {
   const path =
     scope === 'eeuu' ? QUALIFIED_SIGNALS_SYNC_EEUU_PATH : QUALIFIED_SIGNALS_SYNC_PATH
-  return fetchJson(makeApiUrl(path), { method: 'POST', timeoutMs: 60000 })
+  return fetchJson(makeApiUrl(path), { method: 'POST', timeoutMs: DEFAULT_POST_TIMEOUT_MS })
 }
 
 export async function fetchAvailableFunds(signal?: AbortSignal): Promise<AvailableFundsResponse> {
