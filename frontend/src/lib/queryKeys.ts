@@ -21,4 +21,8 @@ export const queryKeys = {
   },
   availableFunds: () => ['availableFunds'] as const,
   riskDefaults: () => ['riskDefaults'] as const,
+  userStocks: {
+    all: ['userStocks'] as const,
+    list: () => ['userStocks', 'list'] as const,
+  },
 } as const

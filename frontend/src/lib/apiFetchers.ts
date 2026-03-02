@@ -9,6 +9,7 @@ import {
   tradeJournalOperationsPath,
   AVAILABLE_FUNDS_PATH,
   STOCKS_ORDER_RISK_DEFAULTS_PATH,
+  USER_STOCKS_PATH,
 } from './api'
 import { extractApiErrorMessage, isAbortError } from './http'
 import type { QualifiedSignalsMarketScope } from '../types/stocks'
@@ -20,10 +21,10 @@ import type {
   AvailableFundsResponse,
   OrderRiskDefaultsResponse,
   TradeJournalOperationsResponse,
+  UserStocksPayloadResponse,
 } from '../types/stocks'
 
-const DEFAULT_GET_TIMEOUT_MS = 20000
-const DEFAULT_POST_TIMEOUT_MS = 120000
+const DEFAULT_GET_TIMEOUT_MS = 200000
 
 async function fetchJson<T>(
   url: string,
@@ -89,10 +90,7 @@ export async function fetchQualifiedSignals(
 }
 
 export async function syncPortfolio(): Promise<PortfolioSyncResponse> {
-  return fetchJson(makeApiUrl(PORTFOLIO_SYNC_PATH), {
-    method: 'POST',
-    timeoutMs: DEFAULT_POST_TIMEOUT_MS,
-  })
+  return fetchJson(makeApiUrl(PORTFOLIO_SYNC_PATH), { method: 'POST' })
 }
 
 export async function syncQualifiedSignals(
@@ -100,7 +98,7 @@ export async function syncQualifiedSignals(
 ): Promise<QualifiedStockSignalsSyncResponse> {
   const path =
     scope === 'eeuu' ? QUALIFIED_SIGNALS_SYNC_EEUU_PATH : QUALIFIED_SIGNALS_SYNC_PATH
-  return fetchJson(makeApiUrl(path), { method: 'POST', timeoutMs: DEFAULT_POST_TIMEOUT_MS })
+  return fetchJson(makeApiUrl(path), { method: 'POST' })
 }
 
 export async function fetchAvailableFunds(signal?: AbortSignal): Promise<AvailableFundsResponse> {
@@ -118,4 +116,8 @@ export async function fetchTradeJournalOperations(
   signal?: AbortSignal,
 ): Promise<TradeJournalOperationsResponse> {
   return fetchJson(makeApiUrl(tradeJournalOperationsPath(scope)), { signal })
+}
+
+export async function fetchUserStocks(signal?: AbortSignal): Promise<UserStocksPayloadResponse> {
+  return fetchJson(makeApiUrl(USER_STOCKS_PATH), { signal })
 }

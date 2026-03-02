@@ -45,7 +45,7 @@ backtest:
 
   sharpe_ratio_threshold: 1.5 #Доходность на единицу риска (волатильности)
   max_drawdown_threshold: 30 #Максимальная просадка
-  win_rate_threshold: 55 #Процент выигрышных сделок
+  win_rate_threshold: 50 #Процент выигрышных сделок
   sqn_threshold: 2 #Соотношение прибыли к риску
   return_threshold: 120 #Процент прибыли
   usd_sharpe_ratio_threshold: 1.3 #для USD тикеров

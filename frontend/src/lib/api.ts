@@ -12,6 +12,7 @@ export const STOCKS_ORDER_RISK_DEFAULTS_PATH = '/api/stocks/orders/risk-defaults
 export const STOCKS_BUY_ORDER_PATH = '/api/stocks/orders/buy'
 export const STOCKS_SELL_ORDER_PATH = '/api/stocks/orders/sell'
 export const AVAILABLE_FUNDS_PATH = '/api/account/available-funds'
+export const USER_STOCKS_PATH = '/api/user/stocks'
 export const TRADE_JOURNAL_OPERATIONS_PATH = '/api/stocks/trade-journal/operations'
 
 export function portfolioPositionsPath(scope: QualifiedSignalsMarketScope): string {

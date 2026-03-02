@@ -27,7 +27,6 @@ IOL_COTIZACION_INSTRUMENTOS_PATH = "/api/v2/{pais}/Titulos/Cotizacion/Instrument
 IOL_COTIZACIONES_TODOS_PATH = "/api/v2/Cotizaciones/{instrumento}/{pais}/Todos"
 IOL_COTIZACIONES_PANEL_PATH = "/api/v2/Cotizaciones/{instrumento}/{panel}/{pais}"
 
-
 class IOLClientError(Exception):
     """Raised when IOL API request fails (auth or HTTP)."""
 
@@ -249,6 +248,38 @@ class IOLClient:
         if isinstance(payload, list):
             return [item for item in payload if isinstance(item, dict)]
         return []
+
+    async def get_user_stocks_titulos(
+        self,
+        *,
+        pais: str = "Argentina",
+        instrumento: str = "Acciones",
+        symbols: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """
+        Fetch user stocks (titulos) from IOL Cotizaciones /Todos.
+        Resolves instrumento from API if needed; optionally filters by symbols.
+        Descriptions (descripcionTitulo) should be filled from DB by the caller.
+        """
+        if not instrumento.strip():
+            instruments = await self.get_cotizacion_instrumentos(pais=pais)
+            if instruments:
+                instrumento = instruments[0].strip()
+            else:
+                return []
+        titulos_raw = await self.get_cotizaciones_todos(
+            instrumento=instrumento,
+            pais=pais,
+        )
+        if not symbols:
+            return titulos_raw
+        symbols_upper = {s.strip().upper() for s in symbols if s}
+        return [
+            item
+            for item in titulos_raw
+            if isinstance(item, dict)
+            and str(item.get("simbolo") or "").strip().upper() in symbols_upper
+        ]
 
     async def get_cotizaciones_panel(
         self,

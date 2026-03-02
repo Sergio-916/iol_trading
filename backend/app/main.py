@@ -16,6 +16,7 @@ from app.routes import (
     portfolio_positions_router,
     stocks_router,
     trade_journal_router,
+    user_stocks_router,
 )
 from app.token_service import TokenService
 from app.trade_journal.linked_orders_reconciler import run_linked_orders_reconciler
@@ -112,3 +113,4 @@ app.include_router(my_account_router, prefix="/api")
 app.include_router(portfolio_positions_router, prefix="/api")
 app.include_router(stocks_router, prefix="/api")
 app.include_router(trade_journal_router, prefix="/api")
+app.include_router(user_stocks_router, prefix="/api")

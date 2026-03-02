@@ -206,3 +206,20 @@ export type TradeJournalOperationsResponse = {
 }
 
 export type TradingViewOption = 'open' | 'closed' | 'all'
+
+export type UserStockTitulo = {
+  simbolo: string
+  descripcionTitulo: string
+  ultimoPrecio: number
+  apertura: number
+  maximo: number
+  minimo: number
+  variacion?: number
+  moneda?: string
+  mercado?: string
+  plazo?: string
+}
+
+export type UserStocksPayloadResponse = {
+  titulos: UserStockTitulo[]
+}

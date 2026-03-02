@@ -8,8 +8,8 @@ const [searchParams, setSearchParams] = useSearchParams();
 const currentStatus = searchParams.get('status') || 'all';
 
     const options: { value: TradeJournalOperation['status']; label: string }[] = [
-        { value: 'open', label: 'Открытые акции' },
-        { value: 'closed', label: 'Закрытые акции' },
+        { value: 'open', label: 'Открытые' },
+        { value: 'closed', label: 'Закрытые' },
         { value: 'all', label: 'Все акции' },
     ];
 

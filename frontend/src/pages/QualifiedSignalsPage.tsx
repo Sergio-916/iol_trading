@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { buildIolChartUrl } from '../lib/api'
 import { readMarketScopeFromSearch } from '../lib/marketScope'
 import { fetchLiveStockLastPrice } from '../lib/stockQuotes'
-import { formatCurrency, formatNumber, formatPercent, statNumber } from '../lib/format'
+import { formatCurrency, formatNumber, formatPercent, statNumber, trendStateArrow } from '../lib/format'
 import { ORDER_PLAZO_DEFAULT, type OrderSide } from '../lib/orderHelpers'
 import { OrderActionButtons } from '../components/OrderActionButtons'
 import { OrderDialogContainer } from '../components/OrderDialogContainer'
@@ -19,13 +19,7 @@ import {
 } from '../hooks/useQualifiedSignals'
 import { useSubmitOrderMutation, formatSubmitOrderSuccessMessage } from '../hooks/useSubmitOrderMutation'
 import { useStockOrderForm } from '../hooks/useStockOrderForm'
-import type { QualifiedStockSignal, QualifiedSignal } from '../types/stocks'
-
-function trendStateArrow(state: QualifiedSignal): string {
-  if (state === 'buy') return '↗'
-  if (state === 'sell') return '↘'
-  return '→'
-}
+import type { QualifiedStockSignal } from '../types/stocks'
 
 const SIGNAL_TABLE_HEADERS = [
   'Тикер',

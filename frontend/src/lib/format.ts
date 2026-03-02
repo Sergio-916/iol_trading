@@ -1,3 +1,5 @@
+import type { QualifiedSignal } from '../types/stocks'
+
 const numberFormatter = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
@@ -20,7 +22,7 @@ export function formatPercent(value: number): string {
 
 export function normalizeCurrencyCode(currency: string): string {
   const normalized = currency.trim().toUpperCase()
-  if (normalized === 'PESO_ARGENTINO' || normalized === 'PESO-ARGENTINO') {
+  if (normalized === '1' || normalized === 'PESO_ARGENTINO' || normalized === 'PESO-ARGENTINO') {
     return 'ARS'
   }
   if (normalized === 'DOLAR_ESTADOUNIDENSE' || normalized === 'DOLAR-ESTADOUNIDENSE') {
@@ -64,4 +66,10 @@ export function statNumber(stats: Record<string, unknown>, key: string): number 
     return null
   }
   return value
+}
+
+export function trendStateArrow(state: QualifiedSignal): string {
+  if (state === 'buy') return '↗'
+  if (state === 'sell') return '↘'
+  return '→'
 }

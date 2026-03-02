@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class TokenResponse(BaseModel):
@@ -365,6 +365,63 @@ class TradeJournalOperationsResponse(BaseModel):
     realized_pnl_by_currency: dict[str, float] = Field(default_factory=dict)
     commission_by_currency: dict[str, float] = Field(default_factory=dict)
     items: list[TradeJournalOperationResponse] = Field(default_factory=list)
+
+
+# --- User stocks (IOL Cotizaciones /Todos) ---
+
+
+class TituloPuntasItemResponse(BaseModel):
+    """Single punta (bid/ask) in puntas array."""
+
+    cantidadCompra: float = 0
+    precioCompra: float = 0
+    precioVenta: float = 0
+    cantidadVenta: float = 0
+
+
+class TituloCotizacionResponse(BaseModel):
+    """Single titulo from IOL Cotizaciones API."""
+
+    ultimoPrecio: float = 0
+    variacion: float = 0
+    apertura: float = 0
+    maximo: float = 0
+    minimo: float = 0
+    fechaHora: str = ""
+    tendencia: str = ""
+    cierreAnterior: float = 0
+    montoOperado: float = 0
+    volumenNominal: float = 0
+    precioPromedio: float = 0
+    moneda: str = ""
+    precioAjuste: float = 0
+    interesesAbiertos: float = 0
+    puntas: list[TituloPuntasItemResponse] = Field(default_factory=list)
+
+    @field_validator("puntas", mode="before")
+    @classmethod
+    def normalize_puntas(cls, v: object) -> list:
+        """IOL API may return puntas as single dict or as list; normalize to list."""
+        if isinstance(v, dict):
+            return [v]
+        if isinstance(v, list):
+            return v
+        return []
+    cantidadOperaciones: int = 0
+    simbolo: str = ""
+    pais: str = ""
+    mercado: str = ""
+    tipo: str = ""
+    descripcionTitulo: str = ""
+    plazo: str = ""
+    laminaMinima: float = 0
+    lote: float = 0
+    cantidadMinima: float = 0
+    puntosVariacion: float = 0
+
+
+class UserStocksPayloadResponse(BaseModel):
+    titulos: list[TituloCotizacionResponse] = Field(default_factory=list)
 
 
 # --- Trade journal (event sourcing) ---

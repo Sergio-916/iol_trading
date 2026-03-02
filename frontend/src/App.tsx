@@ -5,6 +5,7 @@ import { TopNav } from './components/TopNav'
 import { PortfolioPage } from './pages/PortfolioPage'
 import { QualifiedSignalsPage } from './pages/QualifiedSignalsPage'
 import { TradeJournalPage } from './pages/TradeJournalPage'
+import { UserStocksPage } from './pages/UserStocksPage'
 
 function MarketScopedShell() {
   return (
@@ -30,6 +31,7 @@ function App() {
       <Route element={<MarketScopedShell />}>
         <Route path="/" element={<RedirectToPortfolio />} />
         <Route path="/portfolio" element={<PortfolioPage />} />
+        <Route path="/user-stocks" element={<UserStocksPage />} />
         <Route path="/signals" element={<QualifiedSignalsPage />} />
         <Route path="/trade-journal" element={<TradeJournalPage />} />
         <Route path="*" element={<RedirectToPortfolio />} />

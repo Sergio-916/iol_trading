@@ -16,6 +16,12 @@ export function TopNav() {
           Портфель
         </NavLink>
         <NavLink
+          to={{ pathname: '/user-stocks', search }}
+          className={({ isActive }) => (isActive ? 'active' : '')}
+        >
+          Мои тикеры
+        </NavLink>
+        <NavLink
           to={{ pathname: '/signals', search }}
           className={({ isActive }) => (isActive ? 'active' : '')}
         >

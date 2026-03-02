@@ -100,7 +100,6 @@ async def _load_active_linked_limits(conn) -> dict[tuple[str, str, str, str], tu
     return result
 
 
-@router.get("/portfolio/positions", response_model=PortfolioPositionsResponse)
 @router.get("/stocks/portfolio/positions", response_model=PortfolioPositionsResponse)
 async def list_positions(
     market_scope: Literal["argentina", "eeuu"] | None = None,
@@ -158,11 +157,6 @@ async def list_positions(
 
 
 @router.post(
-    "/portfolio/positions/sync",
-    response_model=PortfolioSyncResponse,
-    status_code=status.HTTP_200_OK,
-)
-@router.post(
     "/stocks/portfolio/positions/sync",
     response_model=PortfolioSyncResponse,
     status_code=status.HTTP_200_OK,
@@ -216,11 +210,6 @@ async def sync_positions(
     return PortfolioSyncResponse(upserted=upserted, removed=removed)
 
 
-@router.patch(
-    "/portfolio/positions/limits",
-    response_model=PortfolioPositionLimitsUpdateResponse,
-    status_code=status.HTTP_200_OK,
-)
 @router.patch(
     "/stocks/portfolio/positions/limits",
     response_model=PortfolioPositionLimitsUpdateResponse,
